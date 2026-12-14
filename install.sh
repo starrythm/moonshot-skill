@@ -75,4 +75,5 @@ cat <<'MSG'
 Claude Code reads .claude/skills. Codex, Gemini CLI, Antigravity and Cursor read .agents/skills.
 The skill needs an agent that can start its own subagent.
 Start a new agent session so it picks up the skill.
+This repository folder is no longer needed; you can delete it.
 MSG

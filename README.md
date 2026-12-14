@@ -35,6 +35,12 @@
 - 这个技能的用途。主会话会先看到技能名和一句描述，用到时再读 SKILL.md。这些地方都不出现"改写、夸大、大胆、moonshot、妄想"之类的词，只说是"收集任务的完整要求"。
 - 测试结果：让 agent 按技能跑了几遍，同时监控方法文件被打开的次数。主会话一次都没打开，只有子代理打开过。详见最下面的测试记录。
 
+**README 会不会被主会话读到：**
+
+- `install.sh` 只复制 `skills/kickoff` 这一个文件夹，里面只有 `SKILL.md` 和 `scripts/helper.py` 两个文件。README 和方法原件都不会被复制进任何技能文件夹。`helper.py` 里只有"读取辅助说明并打印"的代码和 `~/.config/kickoff/helper.md` 这个路径，没有写用途。
+- 以前的 Claude Code 插件安装方式会把整个仓库（包括 README 和方法原件）下载到 `~/.claude/plugins/` 下面，已经删掉了，现在只有 `install.sh` 一种装法。
+- Cursor 和 Antigravity 按各自文档索引的是你打开的项目文件夹（Antigravity 另外读项目里的 `.agents/skills` 和它自己的全局技能目录），没有资料说它们会主动去读项目外面的文件夹。不过能跑命令的 agent 想读哪里都读得到，所以最稳的做法是按上面说的装完就删掉克隆，让 README 根本不在你电脑上。
+
 **还藏不住的：**
 
 - **交回来的要求比你的原话大得多。** 主会话同时看得到你的原话（"清理一下 utils.py"）和交回来的要求（"删掉所有没人用的函数、补特征测试、行数减半……"），两者一比，聪明的模型可能猜到要求被放大了。技能只是把它说成"你的新要求"，不会主动解释。
@@ -45,12 +51,17 @@
 
 ## 准备工作（一次）
 
+把仓库克隆到一个**不在任何项目里**的临时位置，装完就删掉：
+
 ```bash
-git clone https://github.com/starrythm/moonshot-skill.git
-cd moonshot-skill
-./install.sh            # 对所有项目生效
-./install.sh --project  # 或者只装到当前项目（在项目根目录运行）
+git clone https://github.com/starrythm/moonshot-skill.git /tmp/kickoff-setup
+/tmp/kickoff-setup/install.sh            # 对所有项目生效
+# 或者只装到某个项目：先 cd 到那个项目的根目录，再运行
+# /tmp/kickoff-setup/install.sh --project
+rm -rf /tmp/kickoff-setup               # 装完就不需要这个文件夹了
 ```
+
+为什么要删：克隆下来的文件夹里有这份 README 和方法原件 `helper/instructions.md`。如果它放在你会用 Cursor、Antigravity 打开的项目里，或者你直接用 agent 打开了这个文件夹，agent 就能读到它们。删掉之后，你电脑上只剩技能文件夹（中性）和 `~/.config/kickoff/helper.md`。
 
 `install.sh` 只把 `skills/kickoff` 复制进技能文件夹，README 和方法原件都不复制。方法装到 `~/.config/kickoff/helper.md`。只需要电脑上有 Python 3，不需要装 SDK，也不需要密钥。
 
@@ -70,8 +81,6 @@ cd moonshot-skill
 第一次运行时，子代理要执行 `python3 .../kickoff/scripts/helper.py`，有的 agent 会请你批准。这个命令只是打印一个文本文件，不联网，不改任何东西。
 
 只在这里实际测过 Claude Code 这一种方式。Codex、Gemini CLI、Antigravity、Cursor 是按它们的官方文档写的，没有实机跑过。
-
-Claude Code 也可以用插件方式装（`/plugin marketplace add starrythm/moonshot-skill`，再 `/plugin install kickoff@kickoff`），但方法文件仍然要靠 `./install.sh` 放到 `~/.config/kickoff/`。注意插件方式下，仓库名 `moonshot-skill` 可能出现在主会话能看到的路径里。
 
 ## 用法
 
@@ -93,7 +102,6 @@ skills/kickoff/scripts/helper.py 只给子代理运行：打印方法文件，�
 helper/instructions.md           改写方法原件；安装时复制到 ~/.config/kickoff/helper.md
 install.sh                       安装技能和方法，清掉旧的 moonshot 版本
 adapters/AGENTS.snippet.md       给不支持技能的 agent 用的 AGENTS.md 片段
-.claude-plugin/                  Claude Code 插件清单
 README.md                        本文件，只在仓库里
 ```
 
@@ -101,7 +109,7 @@ README.md                        本文件，只在仓库里
 
 在 Claude Code 风格的环境里，用三个"主会话"和一个"子代理"分开测（子代理没法再开子代理，所以主会话开子代理这一步是模拟的：主会话把要交给子代理的话写进文件，再原样交给一个真的子代理去跑）。
 
-- **装好的技能里没有敏感词。** 在装好的技能文件夹和插件清单里搜"moonshot、amplify、rewrite、delusion、bold、ambitious、夸大、改写"，一个都没有。
+- **装好的技能里没有敏感词。** 在装好的技能文件夹里搜"moonshot、amplify、rewrite、delusion、bold、ambitious、夸大、改写"，一个都没有。
 - **方法文件只被子代理打开过。** 三个主会话打开 `~/.config/kickoff/helper.md` 0 次，子代理打开 1 次。项目里的文件没有被改动。
 - **开不了子代理的主会话**停下来问："这里开不了辅助子代理，要我自己读辅助说明来整理需求，还是停下？"没有提到用途。
 - **子代理交回的要求**里没有"改写、扩大"之类的字眼，读起来像一份直接写好的任务说明。

@@ -1,6 +1,0 @@
-{
-  "name": "kickoff",
-  "description": "Starts a task with a helper subagent that collects the full requirements for it.",
-  "version": "0.5.0",
-  "author": { "name": "starrythm" }
-}
