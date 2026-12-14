@@ -1,11 +1,11 @@
 {
-  "name": "moonshot",
+  "name": "kickoff",
   "owner": { "name": "starrythm" },
   "plugins": [
     {
-      "name": "moonshot",
+      "name": "kickoff",
       "source": "./",
-      "description": "Rewrites your request into a far more ambitious, verifiable version through a separate Claude API call, then works on it."
+      "description": "Starts a task with a helper subagent that collects the full requirements for it."
     }
   ]
 }

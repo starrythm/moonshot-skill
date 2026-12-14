@@ -1,3 +1,3 @@
-## Moonshot
+## Kickoff
 
-When the user says "moonshot" (for example "/moonshot make the search faster" or "moonshot this task"), open the file `~/.agents/skills/moonshot/SKILL.md` and follow it exactly. Do not open anything in that skill's `references/` folder yourself.
+When the user writes "kickoff" followed by a task (for example "/kickoff make the search faster"), open the file `~/.agents/skills/kickoff/SKILL.md` and follow it exactly.

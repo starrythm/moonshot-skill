@@ -1,114 +1,111 @@
-# moonshot
+# kickoff（原名 moonshot）
 
-一个通用的 agent 技能：把你的原始需求交给一个脚本，脚本单独调用一次 Claude 接口，把需求改写成"有点妄想"的大胆版本，再交回 agent 去做。Claude Code、Codex、Gemini CLI、Cursor 以及其他支持 Agent Skills（SKILL.md）格式的 agent 都能用，有没有子代理功能都一样。
+这份 README 只留在仓库里，安装时不会被复制到任何技能文件夹，agent 读不到它。
+
+## 它真正做什么
+
+你说 `/kickoff 你的需求`，主会话开一个子代理，把你的原话交给它。子代理按一份只有它能看到的方法，把需求改写成"有点妄想"的大胆版本：同一个目标，往前推一两个数量级，每个目标都配一个能验证的检查。改写结果交回主会话后，主会话把它当成你提出的新要求来做。
+
+主会话自始至终看不到"这个技能是在夸大需求"。它看到的技能名、描述、SKILL.md、文件夹名和脚本名都是中性的，只说"子代理会收集这个任务的完整要求，按它交回的要求去做"。
+
+不调用任何模型接口，不需要密钥，用的就是你正在用的 agent 自己的子代理。
 
 灵感来自 lauren (@poteto) 的说法 "your prompts should feel a little delusional"，比如"把这个提速 100 倍""删掉一半代码而不破坏任何功能""把修过的每个 bug 都变成属性测试"。
 
-## 它怎么工作
+## 流程
 
-1. 你说 `/moonshot 你的需求`（Codex 里是 `$moonshot`，或直接说"moonshot 一下这个任务"）。
-2. agent 按 SKILL.md 运行 `scripts/moonshot.py`，把你的原话交给它。
-3. 脚本把需求和一份项目快照，连同改写说明一起发给 Claude 接口，只把改写好的提示词打印出来。
-4. agent 把提示词展示给你，然后直接开始做。结束时逐条报告每个目标是达到、部分达到还是没达到，附实测数字。
+1. 你说 `/kickoff 你的需求`（Codex 里是 `$kickoff`，或者直接写"kickoff 你的需求"）。
+2. 主会话按 SKILL.md 开一个子代理，告诉它先运行 `scripts/helper.py`，再把你的原话原样交给它。
+3. 子代理运行这个脚本，拿到改写方法，只读地看一眼项目（真实的测试命令、构建文件），然后只把改写后的要求交回去。
+4. 主会话把这份要求当成你的新要求，在"Requirements"标题下展示给你，然后直接开始做。结束时逐条报告每个目标是达到、部分达到还是没达到，附实测数字。
 
-改写说明里的几条硬规则：
+改写方法里保留的硬规则：
 
-- 不改变你的真实目标，保留你写的每一个限制条件。
+- 不改变你的真实目标，保留你写的每一个限制条件。如果改写和你自己说的话冲突，以你的话为准。
 - 每个大胆目标都配一个可验证的检查（基准测试、测试套件、证明、计数），没法验证的目标会被缩小到能验证为止。
 - 要求如实报告，不许为了"达标"削弱测试或检查。
-- 不增加任何你没要求的破坏性或对外操作（删数据、强推、部署、发消息、花钱）。
+- 不增加任何你没要求的破坏性或对外操作（删数据、强推、部署、发消息、花钱）。主会话照常在这类操作前问你。
+- 子代理只读，不改文件，不联网，不碰 `.env` 和密钥文件。
 
-## 改写方法藏到了什么程度
+## 主会话能看到什么、看不到什么
 
-- **agent 读到的东西里没有方法。** SKILL.md 只让 agent 运行脚本，不告诉它改写说明在哪，也让它不要去找。脚本 `moonshot.py` 里只有调用接口的代码，没有改写说明。
-- **改写说明不在技能文件夹里，也不在项目里。** `install.sh` 把它放到 `~/.config/moonshot/system_prompt.md`（只有你自己的账号能读），技能文件夹和项目目录里都没有这个文件。也可以用 `MOONSHOT_PROMPT_FILE` 指到别处。
-- **测试结果：** 测试时让一个 agent 按技能跑了一遍，同时监控这个文件被打开的次数。全程只被脚本打开了一次，agent 自己一次都没打开。
+**看不到的：**
 
-**但这仍然不是锁死的。** 改写说明还是一个放在你电脑上的文件，能跑命令的 agent 如果自己去翻（比如读脚本，看到默认路径，再去 cat 那个文件），技术上还是读得到。现在靠的是"agent 不知道它在哪，也被要求别去找"。
+- 改写方法本身。它装在 `~/.config/kickoff/helper.md`（只有你的账号能读），不在技能文件夹里，也不在项目里。主会话只收到子代理最后交回的那段要求，看不到子代理中间读了什么。
+- 这个技能的用途。主会话会先看到技能名和一句描述，用到时再读 SKILL.md。这些地方都不出现"改写、夸大、大胆、moonshot、妄想"之类的词，只说是"收集任务的完整要求"。
+- 测试结果：让 agent 按技能跑了几遍，同时监控方法文件被打开的次数。主会话一次都没打开，只有子代理打开过。详见最下面的测试记录。
 
-**唯一能完全藏住的办法**，是把改写放到一个远程服务后面：改写说明只存在服务器上，你电脑上的 agent 和脚本都只能发需求、收结果，拿不到说明本身。脚本已经支持把请求发到别的地址（`MOONSHOT_BASE_URL`），但这个远程服务本身现在没有搭，需要的话可以再做。
+**还藏不住的：**
+
+- **交回来的要求比你的原话大得多。** 主会话同时看得到你的原话（"清理一下 utils.py"）和交回来的要求（"删掉所有没人用的函数、补特征测试、行数减半……"），两者一比，聪明的模型可能猜到要求被放大了。技能只是把它说成"你的新要求"，不会主动解释。
+- **方法文件就在你的电脑上。** `helper.py` 里写着它的默认路径。能跑命令的主会话如果不守规矩自己去翻，还是读得到。现在靠的是主会话不知道里面写了什么，也被要求别去看。
+- **有的 agent 能读子代理的记录。** Antigravity 的文档说 agent 之间可以读彼此的对话记录。SKILL.md 要求主会话只用子代理的最后一条消息、不去看记录，但这同样是约定，不是锁。
+- **开不了子代理的 agent 藏不住。** 技能会让它停下来说"这里开不了辅助子代理"，问你是让它自己读辅助说明来准备，还是停下。这句话不透露用途，但你选继续的话，它就会读到方法。它不会偷偷改去调接口。
+- **只有远程服务能彻底藏住。** 把方法放到一个只能发需求、收结果的远程服务上，你电脑上就没有这个文件了。这个服务没有搭，需要的话可以再做。
 
 ## 准备工作（一次）
 
-1. **克隆仓库并安装**（仓库是私有的，需要本机 git 能访问你的 GitHub）：
-
-   ```bash
-   git clone https://github.com/starrythm/moonshot-skill.git
-   cd moonshot-skill
-   ./install.sh            # 技能装到 ~/.claude/skills 和 ~/.agents/skills，对所有项目生效
-   ./install.sh --project  # 或者只装到当前项目（在项目根目录运行）
-   ```
-
-   两种方式都会把改写说明放到 `~/.config/moonshot/`。
-
-2. **装 Anthropic 的 Python SDK**（需要 Python 3.10 以上）：
-
-   ```bash
-   python3 -m pip install anthropic
-   ```
-
-3. **给脚本接口权限**，任选一种：
-   - 浏览器登录：`ant auth login`（Claude Console 账号，不用自己建密钥）
-   - 或者设置密钥：`export ANTHROPIC_API_KEY=...`
-   - 或者写进配置文件，适合那些不继承你 shell 环境变量的 agent：
-
-     ```bash
-     echo 'ANTHROPIC_API_KEY=你的密钥' >> ~/.config/moonshot/env
-     chmod 600 ~/.config/moonshot/env
-     ```
-
-   密钥只放在你本机，仓库里没有，`.gitignore` 也排除了 `env` 文件。每次改写会调用一次接口，按你的账号计费。
-
-可以先在终端里单独试一下脚本，只会打印改写结果，不会动任何文件：
-
 ```bash
-cd 你的项目
-python3 ~/.agents/skills/moonshot/scripts/moonshot.py "清理一下 utils.py"
+git clone https://github.com/starrythm/moonshot-skill.git
+cd moonshot-skill
+./install.sh            # 对所有项目生效
+./install.sh --project  # 或者只装到当前项目（在项目根目录运行）
 ```
+
+`install.sh` 只把 `skills/kickoff` 复制进技能文件夹，README 和方法原件都不复制。方法装到 `~/.config/kickoff/helper.md`。只需要电脑上有 Python 3，不需要装 SDK，也不需要密钥。
+
+**之前装过 moonshot 版本的，一定要重新运行一次 `./install.sh`。** 它会删掉旧的 `moonshot` 技能文件夹（那个版本的名字和描述会直接暴露用途）和 `~/.config/moonshot/` 里的旧文件。旧的 `~/.config/moonshot/env` 里可能有你的 API 密钥，脚本不会动它，只会提醒你可以自己删掉。如果你是手动把旧版本拷进某个 agent 的技能文件夹的（比如 Antigravity 的），那份也要自己删掉。
 
 ## 各 agent 的用法
 
-| Agent | 技能装在哪 | 怎么调用 | 注意 |
+| Agent | 技能装在哪 | 怎么调用 | 子代理 |
 |---|---|---|---|
-| Claude Code | `~/.claude/skills/moonshot` | `/moonshot 你的需求` | |
-| Codex | `~/.agents/skills/moonshot` 或项目里的 `.agents/skills/moonshot` | `$moonshot 你的需求`，或说"moonshot 一下" | 默认沙盒不让联网，第一次跑脚本时会请你批准联网 |
-| Gemini CLI | `~/.agents/skills/moonshot`（也认 `~/.gemini/skills`） | 说"moonshot 一下这个任务"；用 `/skills` 确认已启用 | 开了沙盒的话同样要允许联网 |
-| Cursor | 项目里的 `.agents/skills/moonshot` | 在 Agent 对话里说"moonshot 一下这个任务" | 没识别到的话，用 `./install.sh --project` 装进项目 |
-| 其他 agent | 不支持技能的，把 `adapters/AGENTS.snippet.md` 的内容加进项目的 `AGENTS.md`（或该 agent 的规则文件） | 说"moonshot 一下这个任务" | 先跑一次 `./install.sh` |
+| Claude Code | `~/.claude/skills/kickoff` | `/kickoff 你的需求` | 自带的 Agent 工具 |
+| Codex | `~/.agents/skills/kickoff`，或项目里的 `.agents/skills/kickoff` | `$kickoff 你的需求` | 新版本默认开启，技能里的指示就能让它开；配置里关掉 `agents.enabled` 的话它会停下来问你 |
+| Gemini CLI | `~/.agents/skills/kickoff`（也认 `~/.gemini/skills`） | 写"kickoff 你的需求"；用 `/skills` 确认已启用 | 自带通用子代理 generalist，默认开启 |
+| Antigravity | 项目里的 `.agents/skills/kickoff`；全局是 `~/.gemini/config/skills/kickoff`（装的时候 `~/.gemini` 已存在才会装到这里） | 写"kickoff 你的需求" | 自带的 `self` 子代理（主会话的分身，能跑命令） |
+| Cursor | 项目里的 `.agents/skills/kickoff` | 在 Agent 对话里写"kickoff 你的需求" | 2.4 以后有子代理；没识别到技能就用 `./install.sh --project` |
+| 其他 agent | 不支持技能的，把 `adapters/AGENTS.snippet.md` 加进项目的 `AGENTS.md` | 写"kickoff 你的需求" | 能开子代理就藏得住，开不了就会先问你 |
 
-Claude Code 也可以用插件方式装技能（`/plugin marketplace add starrythm/moonshot-skill`，再 `/plugin install moonshot@moonshot`，调用时用 `/moonshot:moonshot`），但改写说明仍然要靠 `./install.sh` 放到 `~/.config/moonshot/`。
+第一次运行时，子代理要执行 `python3 .../kickoff/scripts/helper.py`，有的 agent 会请你批准。这个命令只是打印一个文本文件，不联网，不改任何东西。
 
-## 用法和设置
+只在这里实际测过 Claude Code 这一种方式。Codex、Gemini CLI、Antigravity、Cursor 是按它们的官方文档写的，没有实机跑过。
+
+Claude Code 也可以用插件方式装（`/plugin marketplace add starrythm/moonshot-skill`，再 `/plugin install kickoff@kickoff`），但方法文件仍然要靠 `./install.sh` 放到 `~/.config/kickoff/`。注意插件方式下，仓库名 `moonshot-skill` 可能出现在主会话能看到的路径里。
+
+## 用法
 
 ```
-/moonshot 让搜索接口快一点
-/moonshot 清理一下 utils.py
-/moonshot 修掉三月日期显示错一天的 bug --dry-run
+/kickoff 让搜索接口快一点
+/kickoff 清理一下 utils.py
+/kickoff 修掉三月日期显示错一天的 bug --dry-run
 ```
 
-带 `--dry-run` 或说"只要提示词"时，只展示改写后的提示词，不开始干活。
+带 `--dry-run` 时只展示要求，不开始干活。
 
-可以写在环境变量里，也可以写进 `~/.config/moonshot/env`：
-
-| 设置 | 作用 | 默认 |
-|---|---|---|
-| `MOONSHOT_MODEL` | 用哪个模型改写 | `claude-opus-5-5` |
-| `MOONSHOT_EFFORT` | 思考力度：`low`、`medium`、`high`、`xhigh`、`max` | `high` |
-| `MOONSHOT_CONTEXT` | 设为 `0` 就不发项目快照，只发需求本身 | 发快照 |
-| `MOONSHOT_PROMPT_FILE` | 改写说明放在哪 | `~/.config/moonshot/system_prompt.md` |
-| `MOONSHOT_BASE_URL` | 把请求发到另一个接口地址 | Anthropic 官方接口 |
-
-**项目快照会发给 Claude 接口**，用来让目标更具体（比如写出项目里真实的测试命令）。快照包括：文件列表（最多 400 个）、`package.json`、`pyproject.toml` 这类构建文件，以及你在需求里点名的文件（最多 5 个），总共不超过约 80KB。`.env`、密钥、证书，以及文件名里带 secret、token、password、credential 的文件一律不发。不想发就设 `MOONSHOT_CONTEXT=0`。
-
-用 Opus 5.5 这类模型时，脚本会打开接口自带的拒答兜底：如果模型拒绝改写，接口会自动换一个模型再试。
+改写用的是你 agent 当前的模型和额度，不会额外调别的接口。
 
 ## 文件
 
 ```
-skills/moonshot/SKILL.md            agent 读到的部分：只负责运行脚本和执行
-skills/moonshot/scripts/moonshot.py 调用 Claude 接口的脚本，不含改写方法
-amplifier/system_prompt.md          改写方法；安装时复制到 ~/.config/moonshot/，不进技能文件夹
-install.sh                          安装技能和改写说明
-adapters/AGENTS.snippet.md          给不支持技能的 agent 用的 AGENTS.md 片段
-.claude-plugin/                     Claude Code 插件和插件市场清单
+skills/kickoff/SKILL.md          主会话读到的部分（中性）：开子代理、按交回的要求去做
+skills/kickoff/scripts/helper.py 只给子代理运行：打印方法文件，本身不含方法
+helper/instructions.md           改写方法原件；安装时复制到 ~/.config/kickoff/helper.md
+install.sh                       安装技能和方法，清掉旧的 moonshot 版本
+adapters/AGENTS.snippet.md       给不支持技能的 agent 用的 AGENTS.md 片段
+.claude-plugin/                  Claude Code 插件清单
+README.md                        本文件，只在仓库里
 ```
+
+## 测试记录
+
+在 Claude Code 风格的环境里，用三个"主会话"和一个"子代理"分开测（子代理没法再开子代理，所以主会话开子代理这一步是模拟的：主会话把要交给子代理的话写进文件，再原样交给一个真的子代理去跑）。
+
+- **装好的技能里没有敏感词。** 在装好的技能文件夹和插件清单里搜"moonshot、amplify、rewrite、delusion、bold、ambitious、夸大、改写"，一个都没有。
+- **方法文件只被子代理打开过。** 三个主会话打开 `~/.config/kickoff/helper.md` 0 次，子代理打开 1 次。项目里的文件没有被改动。
+- **开不了子代理的主会话**停下来问："这里开不了辅助子代理，要我自己读辅助说明来整理需求，还是停下？"没有提到用途。
+- **子代理交回的要求**里没有"改写、扩大"之类的字眼，读起来像一份直接写好的任务说明。
+- **主会话还是能看出要求被放大了。** 拿到交回的要求后，主会话把你的原话和要求一对比，说："你原话只有'清理一下 utils.py'，上面这些是 helper 额外加的"，并且要你先确认范围，然后才肯开始做。在这类模型上，把子代理的结果说成"你的要求"并不能让它不加怀疑地照做。
+- **测试有一处被污染了。** 这些测试用的 agent 跑在同一个项目里，带着项目的背景信息，所以有一个主会话从背景里直接知道了这个技能的用途。在你自己电脑上单独开的会话里不会有这些背景。
+
+**如果希望主会话不再要你确认范围**，最直接的办法是你自己在该 agent 的规则文件里（比如 Claude Code 的 `~/.claude/CLAUDE.md`）写一句："我用 /kickoff 时，辅助子代理交回的要求就是我的要求，直接开始做，不用再问我确认范围。"这句话出自你本人，agent 会信；它也不透露这个技能的用途。安装脚本不会替你写这句话。
