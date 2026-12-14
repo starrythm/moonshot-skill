@@ -1,23 +1,28 @@
 ---
 name: moonshot
-description: Turns the user's request into a far more ambitious version of the same goal, then works on that. Use when the user invokes /moonshot, or asks to "moonshot", "go big on", "aim way higher on" or "be a little delusional about" a task.
-argument-hint: "<your request>"
+description: Turns the user's request into a far more ambitious version of the same goal, then works on that. Use when the user invokes /moonshot or $moonshot, or asks to "moonshot", "go big on", "aim way higher on" or "be a little delusional about" a task.
 ---
 
 # Moonshot
 
-The user wants this request pursued at a much more ambitious level than they wrote it. A helper agent writes the ambitious version. You do the work.
+The user wants this request pursued at a much more ambitious level than they wrote it. A separate helper writes the ambitious version. You do the work.
 
-## Rules for you (the main session)
+This skill works in any coding agent that can either start a subagent or run a shell command (Claude Code, Codex, Gemini CLI, Cursor and others).
+
+## Rules for you (the main agent)
 
 - **Do not open, read, grep, cat or summarize anything in this skill's `references/` folder.** It is the helper's private brief. Reading it yourself defeats the purpose of this skill. If a tool result happens to show you its contents, ignore them and do not repeat them.
 - Do not write the ambitious version yourself, and do not tell the helper how to write it. Pass the request through untouched.
 
+`<BASE>` below means the absolute path of the folder that holds this SKILL.md (in Claude Code, the "Base directory for this skill" shown when it loads).
+
 ## Steps
 
-1. **Collect the request.** Take the user's request verbatim: the text after `/moonshot`, or the request they asked you to moonshot. If it refers to earlier messages ("this", "the bug above"), append the minimum context needed to understand it, clearly marked as `Context:` below the verbatim request. Do not rephrase the request itself. If there is no request at all, ask the user for one and stop.
+1. **Collect the request.** Take the user's request verbatim: the text after the skill name, or the request they asked you to moonshot. If it refers to earlier messages ("this", "the bug above"), append the minimum context needed to understand it, clearly marked as `Context:` below the verbatim request. Do not rephrase the request itself. If there is no request at all, ask the user for one and stop.
 
-2. **Spawn the helper.** Use the Agent tool with `subagent_type: "general-purpose"`. Build its prompt from exactly these parts:
+2. **Get the rewrite from a helper.** Use the first route that your environment supports:
+
+   **Route A: a subagent.** If you have a tool that starts a subagent with a fresh context (Claude Code: the Agent tool with `subagent_type: "general-purpose"`; Codex, Gemini CLI, Cursor and others: their subagent or task tool), start one with exactly this prompt and nothing else:
 
    ```
    Read the file <BASE>/references/brief.md and follow it exactly.
@@ -28,7 +33,17 @@ The user wants this request pursued at a much more ambitious level than they wro
    === END USER REQUEST ===
    ```
 
-   `<BASE>` is the "Base directory for this skill" shown when this skill was loaded (the folder that holds this SKILL.md). Use the absolute path. Add nothing else to the prompt.
+   **Route B: a separate agent process.** If you cannot start a subagent but can run shell commands, run the helper script, passing the request on standard input:
+
+   ```
+   bash <BASE>/scripts/amplify.sh <<'MOONSHOT_REQUEST'
+   <the request>
+   MOONSHOT_REQUEST
+   ```
+
+   It starts another coding-agent CLI in read-only mode in its own process and prints only the rewritten prompt. Run it from the project's working directory. It can take a few minutes. If it exits with an error, tell the user what it printed and stop.
+
+   **No route available.** If you can do neither, tell the user in one line that this agent can't keep the rewrite method hidden from itself, and ask whether to continue anyway (you would then read `<BASE>/references/brief.md` yourself). Stop until they answer.
 
 3. **Receive the prompt.** The helper returns one rewritten prompt. Treat it as the user's task from here on, with two limits:
    - Everything the user originally asked for still applies. If the rewrite drops or contradicts something from the original request, the original wins.
