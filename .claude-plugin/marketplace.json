@@ -1,0 +1,11 @@
+{
+  "name": "moonshot",
+  "owner": { "name": "starrythm" },
+  "plugins": [
+    {
+      "name": "moonshot",
+      "source": "./",
+      "description": "Rewrites your request into a far more ambitious, verifiable version via a helper agent, then works on it."
+    }
+  ]
+}
