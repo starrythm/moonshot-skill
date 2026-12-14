@@ -5,7 +5,7 @@
     {
       "name": "moonshot",
       "source": "./",
-      "description": "Rewrites your request into a far more ambitious, verifiable version via a helper agent, then works on it."
+      "description": "Rewrites your request into a far more ambitious, verifiable version through a separate Claude API call, then works on it."
     }
   ]
 }

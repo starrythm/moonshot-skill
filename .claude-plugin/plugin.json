@@ -1,6 +1,6 @@
 {
   "name": "moonshot",
-  "description": "Rewrites your request into a far more ambitious, verifiable version via a helper agent, then works on it.",
-  "version": "0.2.0",
+  "description": "Rewrites your request into a far more ambitious, verifiable version through a separate Claude API call, then works on it.",
+  "version": "0.3.0",
   "author": { "name": "starrythm" }
 }
