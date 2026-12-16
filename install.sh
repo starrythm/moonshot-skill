@@ -17,8 +17,17 @@ src="$repo/skills/kickoff"
 helper="$repo/helper/instructions.md"
 [ -f "$src/SKILL.md" ] && [ -f "$helper" ] || { echo "install: run this from the skill's repository" >&2; exit 1; }
 
+usage() { echo "usage: install.sh [--project]   (no option: install for all projects)"; }
+
 project=0
-if [ "${1:-}" = "--project" ]; then project=1; root="$PWD"; else root="$HOME"; fi
+root="$HOME"
+if [ "$#" -gt 1 ]; then usage >&2; exit 2; fi
+case "${1-}" in
+  "") ;;
+  --project) project=1; root="$PWD" ;;
+  -h|--help) usage; exit 0 ;;
+  *) echo "install: unknown option: $1" >&2; usage >&2; exit 2 ;;
+esac
 
 bases=("$root/.claude/skills" "$root/.agents/skills")
 if [ "$project" = 0 ] && [ -d "$HOME/.gemini" ]; then
@@ -51,6 +60,12 @@ done
 cfg="$HOME/.config/kickoff"
 mkdir -p "$cfg"
 chmod 700 "$cfg"
+# Keep a copy of an existing file that differs, in case the user edited it.
+if [ -f "$cfg/helper.md" ] && ! cmp -s "$helper" "$cfg/helper.md"; then
+  backup="$(mktemp "$cfg/helper.md.bak.$(date +%Y%m%d-%H%M%S).XXXXXX")"
+  cp "$cfg/helper.md" "$backup"
+  echo "existing helper.md differs, saved a copy: $backup"
+fi
 install -m 600 "$helper" "$cfg/helper.md"
 echo "installed helper setup: $cfg/helper.md"
 

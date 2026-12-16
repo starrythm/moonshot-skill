@@ -15,6 +15,11 @@ def main() -> int:
               "Ask the user to run install.sh from the skill's repository once.",
               file=sys.stderr)
         return 3
+    except UnicodeDecodeError:
+        print("kickoff: the helper's setup is not valid UTF-8. "
+              "Ask the user to save it as UTF-8 or run install.sh again.",
+              file=sys.stderr)
+        return 3
     except OSError as exc:
         print(f"kickoff: could not read the helper's setup ({exc.strerror}).",
               file=sys.stderr)
@@ -23,6 +28,8 @@ def main() -> int:
         print("kickoff: the helper's setup is empty. "
               "Ask the user to run install.sh again.", file=sys.stderr)
         return 3
+    # Windows may default to a legacy code page such as GBK.
+    sys.stdout.reconfigure(encoding="utf-8")
     sys.stdout.write(text)
     if not text.endswith("\n"):
         sys.stdout.write("\n")
