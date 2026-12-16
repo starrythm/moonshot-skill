@@ -2,6 +2,10 @@
 # Installs the kickoff skill for Claude Code, Codex, Gemini CLI, Antigravity,
 # Cursor and other agents that read Agent Skills (SKILL.md).
 #
+#   curl -fsSL https://raw.githubusercontent.com/starrythm/moonshot-skill/main/install.sh | bash
+#
+# It also runs from a clone of the repository:
+#
 #   ./install.sh            for all projects: ~/.claude/skills, ~/.agents/skills,
 #                           and ~/.gemini/config/skills when ~/.gemini exists
 #   ./install.sh --project  for this project only: ./.claude/skills and ./.agents/skills
@@ -12,10 +16,8 @@
 # outside any project. README.md is never installed.
 set -euo pipefail
 
-repo="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-src="$repo/skills/kickoff"
-helper="$repo/helper/instructions.md"
-[ -f "$src/SKILL.md" ] && [ -f "$helper" ] || { echo "install: run this from the skill's repository" >&2; exit 1; }
+# Everything runs inside main, so a download cut off halfway runs nothing.
+main() {
 
 usage() { echo "usage: install.sh [--project]   (no option: install for all projects)"; }
 
@@ -28,6 +30,23 @@ case "${1-}" in
   -h|--help) usage; exit 0 ;;
   *) echo "install: unknown option: $1" >&2; usage >&2; exit 2 ;;
 esac
+
+# Use the files next to this script; when there are none (curl | bash),
+# download the repository to a temporary folder that is removed on exit.
+repo=""
+if [ -n "${BASH_SOURCE[0]:-}" ]; then repo="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; fi
+if [ -z "$repo" ] || [ ! -f "$repo/skills/kickoff/SKILL.md" ] || [ ! -f "$repo/helper/instructions.md" ]; then
+  tmp="$(mktemp -d)"
+  trap 'rm -rf "$tmp"' EXIT
+  echo "downloading kickoff..."
+  curl -fsSL https://github.com/starrythm/moonshot-skill/archive/refs/heads/main.tar.gz \
+    | tar -xz -C "$tmp" --strip-components=1 \
+    || { echo "install: download failed, nothing was installed" >&2; exit 1; }
+  repo="$tmp"
+fi
+src="$repo/skills/kickoff"
+helper="$repo/helper/instructions.md"
+[ -f "$src/SKILL.md" ] && [ -f "$helper" ] || { echo "install: the skill's files are missing" >&2; exit 1; }
 
 bases=("$root/.claude/skills" "$root/.agents/skills")
 if [ "$project" = 0 ] && [ -d "$HOME/.gemini" ]; then
@@ -90,5 +109,8 @@ cat <<'MSG'
 Claude Code reads .claude/skills. Codex, Gemini CLI, Antigravity and Cursor read .agents/skills.
 The skill needs an agent that can start its own subagent.
 Start a new agent session so it picks up the skill.
-This repository folder is no longer needed; you can delete it.
 MSG
+
+}
+
+main "$@"
